@@ -5,6 +5,7 @@ import type {
   LeaveRecord,
   LeaveStatus,
   LeaveType,
+  LocationCode,
   MovementRecord,
   Person,
   ServiceEvent,
@@ -12,9 +13,11 @@ import type {
   UnitSlot,
 } from '../types';
 import {
+  LOCATION_CATALOG,
   STATUS_CATALOG,
   formatDateUa,
   formatFullName,
+  getLocationMeta,
   getStatusMeta,
   maskIdValue,
 } from '../utils/rnokpp';
@@ -206,6 +209,20 @@ export function PersonCardModal({
       }),
       `Статус ${formatFullName(person)} → ${code} (${meta.shortLabel})`,
       'ATTENDANCE_RECORDED',
+    );
+  };
+
+  const handleLocationChange = (code: LocationCode | undefined) => {
+    const nextCode = person.currentLocation === code ? undefined : code;
+    const meta = getLocationMeta(nextCode);
+    onUpdatePerson(
+      person.personKey,
+      (p) => ({
+        ...p,
+        currentLocation: nextCode,
+      }),
+      `Місце перебування ${formatFullName(person)} → ${meta ? meta.label : 'Не вказано'}`,
+      'LOCATION_UPDATED',
     );
   };
 
@@ -424,6 +441,44 @@ export function PersonCardModal({
                       </button>
                     );
                   })}
+                </div>
+                <div className="pt-3 border-t border-[#DCE0DA] dark:border-[#2B332E] space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-xs font-semibold text-[#525C56] dark:text-[#A3AFA7]">
+                      Місце перебування
+                    </div>
+                    {person.currentLocation && (
+                      <button
+                        type="button"
+                        disabled={!person.isActive}
+                        onClick={() => handleLocationChange(undefined)}
+                        className="text-[11px] font-medium text-[#525C56] dark:text-[#A3AFA7] hover:text-[#171C19] dark:hover:text-[#EDF1EE] disabled:opacity-40"
+                      >
+                        Очистити
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {LOCATION_CATALOG.map((loc) => {
+                      const active = person.currentLocation === loc.code;
+                      return (
+                        <button
+                          key={loc.code}
+                          type="button"
+                          disabled={!person.isActive}
+                          aria-pressed={active}
+                          onClick={() => handleLocationChange(loc.code)}
+                          className={`min-h-[40px] px-3 rounded-lg border text-xs font-semibold transition-colors disabled:opacity-40 ${
+                            active
+                              ? 'border-[#9E5A0E] dark:border-[#D98A2B] bg-[#9E5A0E]/12 dark:bg-[#D98A2B]/15 text-[#7A4409] dark:text-[#F2B86B]'
+                              : 'border-[#DCE0DA] dark:border-[#2B332E] bg-[#F4F5F2] dark:bg-[#222824] text-[#171C19] dark:text-[#EDF1EE] hover:bg-black/[0.06] dark:hover:bg-white/[0.06]'
+                          }`}
+                        >
+                          {loc.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </section>
 

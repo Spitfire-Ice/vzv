@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Person, PlatoonMeta, UnitGroup, UnitSlot } from '../types';
-import { calculateStrengthSummary, formatFullName, getStatusMeta } from '../utils/rnokpp';
+import { calculateStrengthSummary, formatFullName, getLocationMeta, getStatusMeta } from '../utils/rnokpp';
 
 interface PlatoonViewProps {
   platoon: PlatoonMeta;
@@ -347,6 +347,7 @@ export function PlatoonView({
                 {groupSlots.map((slot, slotIdx) => {
                   const person = slot.assignedPersonKey ? personMap.get(slot.assignedPersonKey) : undefined;
                   const statusMeta = person ? getStatusMeta(person.currentStatus) : null;
+                  const locationMeta = person ? getLocationMeta(person.currentLocation) : null;
 
                   if (isEditMode && editingSlotId === slot.slotId) {
                     return (
@@ -430,19 +431,33 @@ export function PlatoonView({
                           }}
                           className="w-full min-h-[48px] text-left flex flex-col justify-center gap-0.5 rounded-lg hover:bg-black/[0.03] dark:hover:bg-white/[0.03] -mx-2 px-2 py-1 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D98A2B]"
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-medium text-[#525C56] dark:text-[#A3AFA7] truncate">
+                          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                            <span className="text-xs font-medium text-[#525C56] dark:text-[#A3AFA7]">
                               {slot.positionTitle}
                             </span>
-                            {showStatusDot && statusMeta && (
-                              <span
-                                className={`text-[11px] font-medium shrink-0 ${
-                                  statusMeta.countsPresent
-                                    ? 'text-[#3C7350] dark:text-[#7EC196]'
-                                    : 'text-[#B86B14] dark:text-[#F0AE5B]'
-                                }`}
-                              >
-                                {statusMeta.code === '+' ? 'В строю' : statusMeta.code}
+                            {((showStatusDot && statusMeta) || locationMeta) && (
+                              <span className="inline-flex flex-wrap items-baseline gap-x-1.5 text-[11px] font-medium shrink-0">
+                                {showStatusDot && statusMeta && (
+                                  <span
+                                    className={
+                                      statusMeta.countsPresent
+                                        ? 'text-[#3C7350] dark:text-[#7EC196]'
+                                        : 'text-[#B86B14] dark:text-[#F0AE5B]'
+                                    }
+                                  >
+                                    {statusMeta.code === '+' ? 'В строю' : statusMeta.code}
+                                  </span>
+                                )}
+                                {showStatusDot && statusMeta && locationMeta && (
+                                  <span aria-hidden="true" className="text-[#9AA39C] dark:text-[#66726A]">
+                                    ·
+                                  </span>
+                                )}
+                                {locationMeta && (
+                                  <span className="text-[#525C56] dark:text-[#A3AFA7]">
+                                    {locationMeta.label}
+                                  </span>
+                                )}
                               </span>
                             )}
                           </div>

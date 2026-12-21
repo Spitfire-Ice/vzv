@@ -19,6 +19,13 @@ export type StatusCode =
 
 export type MaritalStatus = 'SINGLE' | 'MARRIED' | 'CIVIL_UNION' | 'DIVORCED' | 'WIDOWED';
 
+export type LocationCode = 'ON_DUTY' | 'ASSEMBLY_AREA' | 'WORKSHOP';
+
+export interface LocationMeta {
+  code: LocationCode;
+  label: string;
+}
+
 export interface StatusMeta {
   code: StatusCode;
   label: string;
@@ -262,6 +269,7 @@ export interface Person {
   contractNote?: string;
   seniorityLabel: string;
   currentStatus: StatusCode;
+  currentLocation?: LocationCode;
   onRations: boolean;
   bloodType: 'O' | 'A' | 'B' | 'AB' | '';
   rhFactor: '+' | '-' | '';
@@ -316,6 +324,8 @@ export interface DbAuthState {
 export interface AppSettings {
   theme: 'dark' | 'light';
   autoLockMinutes: number;
+  backgroundWipeMinutes: number;
+  blockScreenshots: boolean;
   maskRnokppByDefault: boolean;
   showStatusDotOnPlatoon: boolean;
 }

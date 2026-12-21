@@ -38,6 +38,40 @@
   font-variant-numeric: tabular-nums;
 }
 
+.flag-secure-active {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.flag-secure-active input,
+.flag-secure-active textarea,
+.flag-secure-active select {
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+}
+
+@media print {
+  html.flag-secure body > * {
+    display: none !important;
+  }
+
+  html.flag-secure body::after {
+    content: "Друк та створення знімків екрана заборонено політикою безпеки (FLAG_SECURE).";
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 80vh;
+    padding: 2rem;
+    text-align: center;
+    font-family: var(--font-sans);
+    font-size: 16px;
+    font-weight: 600;
+    color: #171c19;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

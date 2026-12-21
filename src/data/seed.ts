@@ -29,6 +29,7 @@ function syntheticPerson(input: {
   category: Person['category'];
   serviceType: Person['serviceType'];
   status: Person['currentStatus'];
+  location?: Person['currentLocation'];
   onRations: boolean;
   bloodType: Person['bloodType'];
   rhFactor: Person['rhFactor'];
@@ -78,6 +79,7 @@ function syntheticPerson(input: {
     contractNote: input.serviceType === 'CONTRACT' ? 'До оголошення рішення про демобілізацію' : undefined,
     seniorityLabel: '2 р. 6 міс.',
     currentStatus: input.status,
+    currentLocation: input.location,
     onRations: input.onRations,
     bloodType: input.bloodType,
     rhFactor: input.rhFactor,
@@ -240,6 +242,7 @@ export function createSeedState(): AppState {
     category: 'OFFICER',
     serviceType: 'CONTRACT',
     status: '+',
+    location: 'ASSEMBLY_AREA',
     onRations: true,
     bloodType: 'O',
     rhFactor: '+',
@@ -326,6 +329,7 @@ export function createSeedState(): AppState {
     category: 'SERGEANT',
     serviceType: 'CONTRACT',
     status: '+',
+    location: 'ASSEMBLY_AREA',
     onRations: true,
     bloodType: 'A',
     rhFactor: '+',
@@ -389,6 +393,7 @@ export function createSeedState(): AppState {
     category: 'SERGEANT',
     serviceType: 'MOBILIZATION',
     status: '+',
+    location: 'ON_DUTY',
     onRations: true,
     bloodType: 'B',
     rhFactor: '+',
@@ -509,6 +514,7 @@ export function createSeedState(): AppState {
     category: 'SOLDIER',
     serviceType: 'MOBILIZATION',
     status: '+',
+    location: 'ON_DUTY',
     onRations: true,
     bloodType: 'O',
     rhFactor: '-',
@@ -547,6 +553,7 @@ export function createSeedState(): AppState {
     category: 'SERGEANT',
     serviceType: 'CONTRACT',
     status: '+',
+    location: 'WORKSHOP',
     onRations: true,
     bloodType: 'AB',
     rhFactor: '+',
@@ -725,6 +732,7 @@ export function createSeedState(): AppState {
     category: 'SOLDIER',
     serviceType: 'MOBILIZATION',
     status: '+',
+    location: 'WORKSHOP',
     onRations: true,
     bloodType: 'B',
     rhFactor: '-',
@@ -828,6 +836,8 @@ export function createSeedState(): AppState {
     settings: {
       theme: 'dark',
       autoLockMinutes: 5,
+      backgroundWipeMinutes: 12,
+      blockScreenshots: true,
       maskRnokppByDefault: true,
       showStatusDotOnPlatoon: true,
     },

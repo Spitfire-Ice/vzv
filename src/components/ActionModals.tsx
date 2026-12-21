@@ -1,18 +1,22 @@
 import { useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   CloudUpload,
   Database,
   Download,
   Lock,
+  LogOut,
   Moon,
   RotateCcw,
+  ShieldAlert,
   Sun,
   Trash2,
   X,
 } from 'lucide-react';
 import type { AppSettings, AppState, DbAuthState, OutboxEvent } from '../types';
 import { buildOrder687Csv, formatDateUa } from '../utils/rnokpp';
+import { buildLogoutPromptModel, formatRemainingMmSs } from '../utils/security';
 
 function ModalShell({
   title,
@@ -46,11 +50,13 @@ function ModalShell({
 
 export function SettingsModal({
   state,
+  idleRemainingMs,
   onClose,
   onUpdateSettings,
   onRestoreDemo,
 }: {
   state: AppState;
+  idleRemainingMs: number;
   onClose: () => void;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onRestoreDemo: () => void;
@@ -122,20 +128,40 @@ export function SettingsModal({
             />
           </label>
           <div className="flex items-center justify-between gap-3 py-2">
-            <label htmlFor="auto-lock-select" className="text-sm text-[#171C19] dark:text-[#EDF1EE]">
-              Автоблокування
+            <label htmlFor="bg-wipe-select" className="text-sm text-[#171C19] dark:text-[#EDF1EE]">
+              Очищення у фоні / бездіяльності
             </label>
             <select
-              id="auto-lock-select"
-              value={state.settings.autoLockMinutes}
-              onChange={(e) => onUpdateSettings({ autoLockMinutes: Number(e.target.value) })}
-              className="min-h-[40px] rounded-lg bg-white dark:bg-[#222824] border border-[#DCE0DA] dark:border-[#2B332E] px-2.5 text-sm"
+              id="bg-wipe-select"
+              value={state.settings.backgroundWipeMinutes}
+              onChange={(e) => onUpdateSettings({ backgroundWipeMinutes: Number(e.target.value) })}
+              className="min-h-[40px] rounded-lg bg-white dark:bg-[#222824] border border-[#DCE0DA] dark:border-[#2B332E] px-3 pr-7 text-sm font-mono tabular-nums"
             >
               <option value={1}>1 хв</option>
               <option value={5}>5 хв</option>
-              <option value={15}>15 хв</option>
+              <option value={12}>12 хв</option>
               <option value={30}>30 хв</option>
             </select>
+          </div>
+          <div className="text-xs text-[#525C56] dark:text-[#A3AFA7] flex items-center justify-between gap-2 pb-1">
+            <span>До автоочищення даних та виходу з БД:</span>
+            <span className="font-mono font-semibold tabular-nums text-[#171C19] dark:text-[#EDF1EE]">
+              {formatRemainingMmSs(idleRemainingMs)}
+            </span>
+          </div>
+          <div className="pt-2 border-t border-[#DCE0DA] dark:border-[#2B332E] space-y-1.5">
+            <label className="flex items-center justify-between gap-3 py-1 text-sm text-[#171C19] dark:text-[#EDF1EE] cursor-pointer">
+              <span>Заборона скріншотів (FLAG_SECURE)</span>
+              <input
+                type="checkbox"
+                checked={state.settings.blockScreenshots}
+                onChange={(e) => onUpdateSettings({ blockScreenshots: e.target.checked })}
+                className="w-5 h-5 accent-[#D98A2B]"
+              />
+            </label>
+            <p className="text-xs leading-relaxed text-[#525C56] dark:text-[#A3AFA7]">
+              У веб-прототипі блокує друк, копіювання, PrintScreen і приховує вміст при згортанні. Апаратна заборона скріншотів на телефоні працює в нативному Android-додатку через <span className="font-mono">FLAG_SECURE</span>.
+            </p>
           </div>
         </div>
 
@@ -493,5 +519,97 @@ export function LockScreen({ onUnlock }: { onUnlock: () => void }) {
         </button>
       </form>
     </div>
+  );
+}
+
+export function ExitConfirmModal({
+  pendingCount,
+  dbAuth,
+  onClose,
+  onOpenLogin,
+  onSyncAndExit,
+  onExitWithoutSync,
+}: {
+  pendingCount: number;
+  dbAuth: DbAuthState;
+  onClose: () => void;
+  onOpenLogin: () => void;
+  onSyncAndExit: () => void;
+  onExitWithoutSync: () => void;
+}) {
+  const model = buildLogoutPromptModel(pendingCount, dbAuth.isLoggedIn);
+
+  return (
+    <ModalShell title="Вихід із додатку" onClose={onClose}>
+      <div className="space-y-4">
+        <div
+          className={`rounded-xl border p-3.5 text-sm space-y-1.5 ${
+            model.hasPending
+              ? 'bg-[#B86B14]/12 border-[#B86B14]/35 text-[#7A4409] dark:text-[#F2B86B]'
+              : 'bg-[#C95046]/10 border-[#C95046]/30 text-[#A8372E] dark:text-[#F09A93]'
+          }`}
+        >
+          <div className="font-semibold flex items-center gap-2">
+            {model.hasPending ? (
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+            ) : (
+              <ShieldAlert className="w-4 h-4 shrink-0" />
+            )}
+            <span>
+              {model.hasPending
+                ? 'Потрібно залити оновлення в базу'
+                : 'Локальні дані буде видалено'}
+            </span>
+          </div>
+          <p className="text-xs leading-relaxed">{model.warningText}</p>
+        </div>
+
+        {model.canSyncAndExit && (
+          <button
+            type="button"
+            onClick={onSyncAndExit}
+            className="w-full min-h-[48px] rounded-xl bg-[#9E5A0E] dark:bg-[#D98A2B] text-white dark:text-[#111412] text-sm font-semibold flex items-center justify-center gap-2"
+          >
+            <CloudUpload className="w-4 h-4" />
+            <span>Залити оновлення ({pendingCount}) і вийти</span>
+          </button>
+        )}
+
+        {model.requiresDbLogin && (
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenLogin();
+            }}
+            className="w-full min-h-[48px] rounded-xl bg-[#9E5A0E] dark:bg-[#D98A2B] text-white dark:text-[#111412] text-sm font-semibold flex items-center justify-center gap-2"
+          >
+            <Database className="w-4 h-4" />
+            <span>Увійти в БД, щоб залити ({pendingCount})</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={onExitWithoutSync}
+          className="w-full min-h-[48px] rounded-xl bg-[#C95046] text-white text-sm font-semibold flex items-center justify-center gap-2"
+        >
+          <LogOut className="w-4 h-4" />
+          <span>
+            {model.hasPending
+              ? 'Вийти без збереження (видалити дані)'
+              : 'Вийти та видалити дані'}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="w-full min-h-[44px] rounded-xl border border-[#DCE0DA] dark:border-[#2B332E] text-sm text-[#525C56] dark:text-[#A3AFA7]"
+        >
+          Скасувати
+        </button>
+      </div>
+    </ModalShell>
   );
 }

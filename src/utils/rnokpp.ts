@@ -1,4 +1,4 @@
-import type { IdType, Person, StatusCode, StatusMeta, UnitSlot } from '../types';
+import type { IdType, LocationCode, LocationMeta, Person, StatusCode, StatusMeta, UnitSlot } from '../types';
 
 export const STATUS_CATALOG: StatusMeta[] = [
   { code: '+', label: 'Присутній / в строю', shortLabel: 'В строю', countsPresent: true },
@@ -13,6 +13,17 @@ export const STATUS_CATALOG: StatusMeta[] = [
   { code: 'заг', label: 'Загибель (тільки в дату події)', shortLabel: 'Загибель', countsPresent: false, eventDateOnly: true },
   { code: 'пом', label: 'Помер (тільки в дату події)', shortLabel: 'Помер', countsPresent: false, eventDateOnly: true },
 ];
+
+export const LOCATION_CATALOG: LocationMeta[] = [
+  { code: 'ON_DUTY', label: 'На виконанні' },
+  { code: 'ASSEMBLY_AREA', label: 'Район зосередження' },
+  { code: 'WORKSHOP', label: 'Майстерня' },
+];
+
+export function getLocationMeta(code?: LocationCode): LocationMeta | null {
+  if (!code) return null;
+  return LOCATION_CATALOG.find((item) => item.code === code) ?? null;
+}
 
 export function getStatusMeta(code: StatusCode): StatusMeta {
   return STATUS_CATALOG.find((s) => s.code === code) ?? STATUS_CATALOG[0];
@@ -243,6 +254,7 @@ export function buildOrder687Csv(persons: Person[], slots: UnitSlot[]): string {
     'Дата призову',
     'Зараховано до списків',
     'Статус',
+    'Місце перебування',
     'На продзабезпеченні',
     'Жетон',
     'Зброя',
@@ -274,6 +286,7 @@ export function buildOrder687Csv(persons: Person[], slots: UnitSlot[]): string {
       formatDateUa(p.conscriptionDate),
       formatDateUa(p.enlistedDate),
       p.currentStatus,
+      getLocationMeta(p.currentLocation)?.label ?? '',
       p.onRations ? 'Так' : 'Ні',
       p.dogTagIssued ? p.dogTagNumber : 'Не видано',
       p.weaponInfo,

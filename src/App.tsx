@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Menu, RotateCcw } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Clock, Menu, RotateCcw, ShieldAlert } from 'lucide-react';
 import type { AppSettings, AppState, LeaveRecord, LeaveStatus, MainPage, Person, UnitSlot } from './types';
 import { createSeedState } from './data/seed';
 import { BurgerDrawer } from './components/BurgerDrawer';
@@ -11,14 +11,83 @@ import { AddPersonModal } from './components/AddPersonModal';
 import { AssignSlotModal } from './components/AssignSlotModal';
 import {
   DbLoginModal,
+  ExitConfirmModal,
   LockScreen,
   PanicWipeModal,
   SettingsModal,
   SyncUploadModal,
 } from './components/ActionModals';
 import { formatLeaveDaysBreakdown } from './utils/leaves';
+import {
+  DEFAULT_BACKGROUND_WIPE_MINUTES,
+  SECURITY_TIMESTAMPS_KEY,
+  type SecurityTimestamps,
+  type WipeReason,
+  evaluateAutoWipe,
+  formatRemainingMmSs,
+  getWipeReasonMessage,
+  isBlockedScreenshotKey,
+  minutesToTimeoutMs,
+} from './utils/security';
 
 const STORAGE_KEY = 'platoon_app_prototype_v2';
+
+function loadSecurityTimestamps(): SecurityTimestamps | null {
+  try {
+    const raw = window.localStorage.getItem(SECURITY_TIMESTAMPS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SecurityTimestamps>;
+    if (typeof parsed.lastActiveAt === 'number') {
+      return {
+        backgroundedAt: typeof parsed.backgroundedAt === 'number' ? parsed.backgroundedAt : null,
+        lastActiveAt: parsed.lastActiveAt,
+      };
+    }
+  } catch {
+    // Ignore storage read errors.
+  }
+  return null;
+}
+
+function saveSecurityTimestamps(ts: SecurityTimestamps) {
+  try {
+    window.localStorage.setItem(SECURITY_TIMESTAMPS_KEY, JSON.stringify(ts));
+  } catch {
+    // Ignore storage write errors.
+  }
+}
+
+function clearAllAppStorage() {
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+    window.localStorage.removeItem(SECURITY_TIMESTAMPS_KEY);
+    window.sessionStorage.clear();
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+function createEmptyWipedState(prevSettings?: Partial<AppSettings>): AppState {
+  const base = createSeedState();
+  return {
+    ...base,
+    groups: [],
+    slots: [],
+    persons: [],
+    outbox: [],
+    dbAuth: {
+      isLoggedIn: false,
+      userName: '',
+      roleLabel: '',
+      endpointLabel: base.dbAuth.endpointLabel,
+      lastSyncAt: null,
+    },
+    settings: {
+      ...base.settings,
+      ...prevSettings,
+    },
+  };
+}
 
 function loadInitialState(): AppState {
   try {
@@ -32,6 +101,14 @@ function loadInitialState(): AppState {
             ...p,
             leaves: Array.isArray(p.leaves) ? p.leaves : [],
           })),
+          settings: {
+            theme: parsed.settings?.theme === 'light' ? 'light' : 'dark',
+            autoLockMinutes: parsed.settings?.autoLockMinutes ?? 5,
+            backgroundWipeMinutes: parsed.settings?.backgroundWipeMinutes ?? DEFAULT_BACKGROUND_WIPE_MINUTES,
+            blockScreenshots: parsed.settings?.blockScreenshots ?? true,
+            maskRnokppByDefault: parsed.settings?.maskRnokppByDefault ?? true,
+            showStatusDotOnPlatoon: parsed.settings?.showStatusDotOnPlatoon ?? true,
+          },
         };
       }
     }
@@ -54,10 +131,49 @@ export default function App() {
   const [isDbLoginOpen, setIsDbLoginOpen] = useState(false);
   const [isSyncOpen, setIsSyncOpen] = useState(false);
   const [isWipeOpen, setIsWipeOpen] = useState(false);
+  const [isExitOpen, setIsExitOpen] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
   const [isWiped, setIsWiped] = useState(false);
+  const [wipeReason, setWipeReason] = useState<WipeReason>('panic');
+  const [isPrivacyCurtainOpen, setIsPrivacyCurtainOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
+  const timeoutMs = minutesToTimeoutMs(state.settings.backgroundWipeMinutes);
+  const [idleRemainingMs, setIdleRemainingMs] = useState<number>(timeoutMs);
+
+  const timestampsRef = useRef<SecurityTimestamps>({
+    backgroundedAt: null,
+    lastActiveAt: Date.now(),
+  });
+  const lastActivityWriteRef = useRef<number>(0);
+  const warnedOneMinRef = useRef<boolean>(false);
+  const screenshotFlashTimerRef = useRef<number | null>(null);
+  const blockScreenshotsRef = useRef<boolean>(state.settings.blockScreenshots);
+  blockScreenshotsRef.current = state.settings.blockScreenshots;
+
+  const performFullWipeAndDisconnect = useCallback(
+    (reason: WipeReason) => {
+      clearAllAppStorage();
+      setIsDrawerOpen(false);
+      setIsEditMode(false);
+      setSelectedPersonKey(null);
+      setAssigningSlot(null);
+      setIsAddPersonOpen(false);
+      setIsSettingsOpen(false);
+      setIsDbLoginOpen(false);
+      setIsSyncOpen(false);
+      setIsWipeOpen(false);
+      setIsExitOpen(false);
+      setIsLocked(false);
+      setIsPrivacyCurtainOpen(false);
+      setState((prev) => createEmptyWipedState(prev.settings));
+      setWipeReason(reason);
+      setIsWiped(true);
+    },
+    [],
+  );
+
+  // Sync theme class
   useEffect(() => {
     const root = document.documentElement;
     if (state.settings.theme === 'dark') {
@@ -67,6 +183,54 @@ export default function App() {
     }
   }, [state.settings.theme]);
 
+  // Screenshot protection policy (FLAG_SECURE web counterpart)
+  useEffect(() => {
+    const root = document.documentElement;
+    const enabled = state.settings.blockScreenshots && !isWiped;
+    root.classList.toggle('flag-secure', enabled);
+    if (!enabled) {
+      setIsPrivacyCurtainOpen(false);
+      return;
+    }
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!isBlockedScreenshotKey(e)) return;
+      e.preventDefault();
+      try {
+        navigator.clipboard?.writeText('').catch(() => {});
+      } catch {
+        // Ignore clipboard errors.
+      }
+      setIsPrivacyCurtainOpen(true);
+      setToast('Скріншоти та друк заборонено (політика FLAG_SECURE)');
+      if (screenshotFlashTimerRef.current !== null) {
+        window.clearTimeout(screenshotFlashTimerRef.current);
+      }
+      screenshotFlashTimerRef.current = window.setTimeout(() => {
+        if (!document.hidden) setIsPrivacyCurtainOpen(false);
+      }, 1500);
+    };
+
+    const onContextMenu = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+      e.preventDefault();
+    };
+
+    window.addEventListener('keydown', onKeyDown, true);
+    document.addEventListener('contextmenu', onContextMenu);
+    return () => {
+      root.classList.remove('flag-secure');
+      window.removeEventListener('keydown', onKeyDown, true);
+      document.removeEventListener('contextmenu', onContextMenu);
+      if (screenshotFlashTimerRef.current !== null) {
+        window.clearTimeout(screenshotFlashTimerRef.current);
+        screenshotFlashTimerRef.current = null;
+      }
+    };
+  }, [state.settings.blockScreenshots, isWiped]);
+
+  // Persist app state locally while not wiped
   useEffect(() => {
     if (isWiped) return;
     try {
@@ -75,6 +239,93 @@ export default function App() {
       // Ignore quota errors in restricted sandboxes.
     }
   }, [state, isWiped]);
+
+  // 12-minute background / inactivity auto-wipe timer
+  useEffect(() => {
+    if (isWiped) return;
+
+    const now = Date.now();
+    const persisted = loadSecurityTimestamps();
+    if (persisted) {
+      const check = evaluateAutoWipe(persisted, now, timeoutMs);
+      if (check.shouldWipe && check.reason) {
+        performFullWipeAndDisconnect(check.reason);
+        return;
+      }
+    }
+
+    const freshTs: SecurityTimestamps = { backgroundedAt: null, lastActiveAt: now };
+    timestampsRef.current = freshTs;
+    saveSecurityTimestamps(freshTs);
+    setIdleRemainingMs(timeoutMs);
+    warnedOneMinRef.current = false;
+
+    const registerActivity = () => {
+      if (document.hidden) return;
+      const t = Date.now();
+      if (t - lastActivityWriteRef.current < 1000) return;
+      lastActivityWriteRef.current = t;
+      timestampsRef.current = { backgroundedAt: null, lastActiveAt: t };
+      saveSecurityTimestamps(timestampsRef.current);
+      warnedOneMinRef.current = false;
+      setIdleRemainingMs(timeoutMs);
+    };
+
+    const onVisibilityChange = () => {
+      const t = Date.now();
+      if (document.hidden) {
+        const bgTs: SecurityTimestamps = {
+          backgroundedAt: t,
+          lastActiveAt: timestampsRef.current.lastActiveAt,
+        };
+        timestampsRef.current = bgTs;
+        saveSecurityTimestamps(bgTs);
+        if (blockScreenshotsRef.current) {
+          setIsPrivacyCurtainOpen(true);
+        }
+      } else {
+        const stored = loadSecurityTimestamps() ?? timestampsRef.current;
+        const evalRes = evaluateAutoWipe(stored, t, timeoutMs);
+        if (evalRes.shouldWipe && evalRes.reason) {
+          performFullWipeAndDisconnect(evalRes.reason);
+          return;
+        }
+        const resumedTs: SecurityTimestamps = { backgroundedAt: null, lastActiveAt: t };
+        timestampsRef.current = resumedTs;
+        saveSecurityTimestamps(resumedTs);
+        setIdleRemainingMs(timeoutMs);
+        warnedOneMinRef.current = false;
+        setIsPrivacyCurtainOpen(false);
+      }
+    };
+
+    const events: Array<keyof WindowEventMap> = ['pointerdown', 'keydown', 'touchstart', 'scroll'];
+    for (const ev of events) {
+      window.addEventListener(ev, registerActivity, { passive: true });
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    const intervalId = window.setInterval(() => {
+      const t = Date.now();
+      const stored = loadSecurityTimestamps() ?? timestampsRef.current;
+      const evalRes = evaluateAutoWipe(stored, t, timeoutMs);
+      setIdleRemainingMs(evalRes.remainingMs);
+      if (evalRes.shouldWipe && evalRes.reason) {
+        performFullWipeAndDisconnect(evalRes.reason);
+      } else if (!warnedOneMinRef.current && evalRes.remainingMs <= 60_000 && evalRes.remainingMs > 0) {
+        warnedOneMinRef.current = true;
+        setToast('Залишилась менш як 1 хв до відключення БД та очищення даних');
+      }
+    }, 1000);
+
+    return () => {
+      for (const ev of events) {
+        window.removeEventListener(ev, registerActivity);
+      }
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.clearInterval(intervalId);
+    };
+  }, [isWiped, timeoutMs, performFullWipeAndDisconnect]);
 
   useEffect(() => {
     if (!toast) return;
@@ -85,7 +336,8 @@ export default function App() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (isWipeOpen) setIsWipeOpen(false);
+      if (isExitOpen) setIsExitOpen(false);
+      else if (isWipeOpen) setIsWipeOpen(false);
       else if (isSyncOpen) setIsSyncOpen(false);
       else if (isDbLoginOpen) setIsDbLoginOpen(false);
       else if (isSettingsOpen) setIsSettingsOpen(false);
@@ -97,6 +349,7 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    isExitOpen,
     isWipeOpen,
     isSyncOpen,
     isDbLoginOpen,
@@ -255,24 +508,32 @@ export default function App() {
   }
 
   if (isWiped) {
+    const msg = getWipeReasonMessage(wipeReason, state.settings.backgroundWipeMinutes);
     return (
       <div className="min-h-screen flex items-center justify-center px-4 bg-[#F4F5F2] dark:bg-[#111412]">
         <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#1A1F1C] border border-[#DCE0DA] dark:border-[#2B332E] p-6 text-center space-y-4">
-          <h1 className="text-lg font-bold text-[#171C19] dark:text-[#EDF1EE]">Усі дані видалено</h1>
-          <p className="text-sm text-[#525C56] dark:text-[#A3AFA7]">
-            Локальне сховище очищено (імітація Crypto-shredding).
+          <div className="w-11 h-11 mx-auto rounded-xl bg-[#C95046]/12 text-[#C95046] flex items-center justify-center">
+            <ShieldAlert className="w-5 h-5" />
+          </div>
+          <h1 className="text-lg font-bold text-[#171C19] dark:text-[#EDF1EE]">{msg.title}</h1>
+          <p className="text-sm text-[#525C56] dark:text-[#A3AFA7] leading-relaxed">
+            {msg.description}
           </p>
           <button
             type="button"
             onClick={() => {
               const fresh = createSeedState();
+              const now = Date.now();
+              timestampsRef.current = { backgroundedAt: null, lastActiveAt: now };
+              saveSecurityTimestamps(timestampsRef.current);
+              setIdleRemainingMs(minutesToTimeoutMs(fresh.settings.backgroundWipeMinutes));
               setState(fresh);
               setIsWiped(false);
               setActivePage('platoon');
               setIsEditMode(false);
               showToast('Демо-дані відновлено');
             }}
-            className="w-full min-h-[48px] rounded-xl bg-[#B86B14] dark:bg-[#D98A2B] text-white dark:text-[#111412] text-sm font-semibold flex items-center justify-center gap-2"
+            className="w-full min-h-[48px] rounded-xl bg-[#9E5A0E] dark:bg-[#D98A2B] text-white dark:text-[#111412] text-sm font-semibold flex items-center justify-center gap-2"
           >
             <RotateCcw className="w-4 h-4" />
             <span>Завантажити демо-дані</span>
@@ -283,7 +544,11 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F5F2] dark:bg-[#111412] text-[#171C19] dark:text-[#EDF1EE]">
+    <div
+      className={`min-h-screen bg-[#F4F5F2] dark:bg-[#111412] text-[#171C19] dark:text-[#EDF1EE] ${
+        state.settings.blockScreenshots ? 'flag-secure-active' : ''
+      }`}
+    >
       {/* Compact single-row top bar (56px, well under 15% mobile sticky cap) */}
       <header className="sticky top-0 z-30 h-14 bg-[#F4F5F2]/90 dark:bg-[#111412]/90 backdrop-blur-md border-b border-[#DCE0DA] dark:border-[#2B332E]">
         <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4">
@@ -295,14 +560,31 @@ export default function App() {
                 : 'Контроль відпусток'}
           </h1>
 
-          <button
-            type="button"
-            onClick={() => setIsDrawerOpen(true)}
-            aria-label="Відкрити бургер меню"
-            className="min-h-[44px] min-w-[44px] -mr-2 flex items-center justify-center rounded-full border border-[#DCE0DA] dark:border-[#2B332E] bg-white dark:bg-[#1A1F1C] text-[#171C19] dark:text-[#EDF1EE] hover:bg-black/5 dark:hover:bg-white/5 transition-colors shrink-0"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-3 shrink-0">
+            <span
+              title={`Таймер активності: через ${state.settings.backgroundWipeMinutes} хв у фоні або без дії сесію БД буде розірвано, а дані видалено`}
+              aria-label={`Таймер активності ${formatRemainingMmSs(idleRemainingMs)}`}
+              className={`inline-flex items-center gap-1.5 text-xs font-mono font-medium tabular-nums ${
+                idleRemainingMs <= 60_000
+                  ? 'text-[#C95046] font-semibold'
+                  : idleRemainingMs <= 120_000
+                    ? 'text-[#9E5A0E] dark:text-[#F0AE5B]'
+                    : 'text-[#525C56] dark:text-[#A3AFA7]'
+              }`}
+            >
+              <Clock className="w-3.5 h-3.5 shrink-0" />
+              <span>{formatRemainingMmSs(idleRemainingMs)}</span>
+            </span>
+
+            <button
+              type="button"
+              onClick={() => setIsDrawerOpen(true)}
+              aria-label="Відкрити бургер меню"
+              className="min-h-[44px] min-w-[44px] -mr-2 flex items-center justify-center rounded-full border border-[#DCE0DA] dark:border-[#2B332E] bg-white dark:bg-[#1A1F1C] text-[#171C19] dark:text-[#EDF1EE] hover:bg-black/5 dark:hover:bg-white/5 transition-colors shrink-0"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -495,7 +777,7 @@ export default function App() {
         onOpenDbLogin={() => setIsDbLoginOpen(true)}
         onOpenSyncUpload={() => setIsSyncOpen(true)}
         onOpenPanicWipe={() => setIsWipeOpen(true)}
-        onExit={() => setIsLocked(true)}
+        onExit={() => setIsExitOpen(true)}
       />
 
       {/* Person Card */}
@@ -647,17 +929,22 @@ export default function App() {
         />
       )}
 
-      {/* Settings / DB Login / Sync / Panic Wipe */}
+      {/* Settings / DB Login / Sync / Panic Wipe / Exit */}
       {isSettingsOpen && (
         <SettingsModal
           state={state}
+          idleRemainingMs={idleRemainingMs}
           onClose={() => setIsSettingsOpen(false)}
           onUpdateSettings={(patch: Partial<AppSettings>) =>
             setState((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }))
           }
           onRestoreDemo={() => {
-            window.localStorage.removeItem(STORAGE_KEY);
-            setState(createSeedState());
+            const fresh = createSeedState();
+            const now = Date.now();
+            timestampsRef.current = { backgroundedAt: null, lastActiveAt: now };
+            saveSecurityTimestamps(timestampsRef.current);
+            setIdleRemainingMs(minutesToTimeoutMs(fresh.settings.backgroundWipeMinutes));
+            setState(fresh);
           }}
         />
       )}
@@ -707,13 +994,42 @@ export default function App() {
         <PanicWipeModal
           pendingCount={pendingCount}
           onClose={() => setIsWipeOpen(false)}
-          onConfirmWipe={() => {
-            window.localStorage.removeItem(STORAGE_KEY);
-            setIsWipeOpen(false);
-            setSelectedPersonKey(null);
-            setIsWiped(true);
-          }}
+          onConfirmWipe={() => performFullWipeAndDisconnect('panic')}
         />
+      )}
+
+      {isExitOpen && (
+        <ExitConfirmModal
+          pendingCount={pendingCount}
+          dbAuth={state.dbAuth}
+          onClose={() => setIsExitOpen(false)}
+          onOpenLogin={() => setIsDbLoginOpen(true)}
+          onSyncAndExit={() => {
+            const syncedCount = pendingCount;
+            performFullWipeAndDisconnect('exit');
+            showToast(`Залито ${syncedCount} оновлень і виконано вихід`);
+          }}
+          onExitWithoutSync={() => performFullWipeAndDisconnect('exit')}
+        />
+      )}
+
+      {/* Privacy Curtain (prevents app-switcher/screenshot preview leakage) */}
+      {isPrivacyCurtainOpen && state.settings.blockScreenshots && (
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="fixed inset-0 z-[100] bg-[#111412] flex items-center justify-center p-6 text-center"
+        >
+          <div className="max-w-sm space-y-3">
+            <ShieldAlert className="w-10 h-10 text-[#F0AE5B] mx-auto" />
+            <div className="text-base font-semibold text-[#EDF1EE]">
+              Вміст захищено (FLAG_SECURE)
+            </div>
+            <p className="text-xs text-[#A3AFA7] leading-relaxed">
+              Створення скріншотів і перегляд у фоновому режимі заборонено.
+            </p>
+          </div>
+        </div>
       )}
 
       {/* Subtle transient feedback toast */}
@@ -721,7 +1037,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-[#171C19] dark:bg-[#EDF1EE] text-white dark:text-[#111412] text-sm font-medium shadow-lg whitespace-nowrap"
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[110] px-4 py-2.5 rounded-xl bg-[#171C19] dark:bg-[#EDF1EE] text-white dark:text-[#111412] text-sm font-medium shadow-lg whitespace-nowrap"
         >
           {toast}
         </div>

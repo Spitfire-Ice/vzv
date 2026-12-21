@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  LOCATION_CATALOG,
   buildOrder687Csv,
   buildValidRnokpp,
   calculateStrengthSummary,
   derivePersonKey,
   formatDateUa,
+  getLocationMeta,
   groupPersonsByLetter,
   maskIdValue,
   matchesPersonQuery,
@@ -145,10 +147,23 @@ test('maskIdValue and formatDateUa handle masking and formatting cleanly', () =>
   assert.equal(maskIdValue('RNOKPP', '1234567890', false), '1234567890');
 });
 
+test('LOCATION_CATALOG defines required locations and getLocationMeta handles unset values', () => {
+  assert.deepEqual(
+    LOCATION_CATALOG.map((item) => item.label),
+    ['На виконанні', 'Район зосередження', 'Майстерня'],
+  );
+  assert.equal(getLocationMeta('ON_DUTY')?.label, 'На виконанні');
+  assert.equal(getLocationMeta('ASSEMBLY_AREA')?.label, 'Район зосередження');
+  assert.equal(getLocationMeta('WORKSHOP')?.label, 'Майстерня');
+  assert.equal(getLocationMeta(undefined), null);
+});
+
 test('buildOrder687Csv includes BOM and expected header columns', () => {
-  const p = makePerson();
+  const p = makePerson({ currentLocation: 'WORKSHOP' });
   const csv = buildOrder687Csv([p], []);
   assert.ok(csv.startsWith('\uFEFF'));
   assert.ok(csv.includes('РНОКПП / ID'));
+  assert.ok(csv.includes('Місце перебування'));
+  assert.ok(csv.includes('Майстерня'));
   assert.ok(csv.includes('БОНДАР'));
 });
