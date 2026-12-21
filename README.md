@@ -37,6 +37,8 @@
 | [`docs/05-offline-sync.md`](./docs/05-offline-sync.md) | Офлайн-робота, Transactional Outbox, WorkManager, конфлікти та air-gapped обмін `.enc` |
 | [`docs/06-ui-ux-spec.md`](./docs/06-ui-ux-spec.md) | Специфікація екранів: бургер-меню, «Взвод», «О/С», «Редагувати структуру» та Картка людини |
 | [`docs/07-roadmap-and-adr.md`](./docs/07-roadmap-and-adr.md) | Дорожня карта реалізації та архітектурні рішення (ADR-001…ADR-004) |
+| [`docs/08-sql-and-sync-contract.md`](./docs/08-sql-and-sync-contract.md) | SQL-схема (SQLCipher + PostgreSQL), каталог подій синхронізації та REST API контракт |
+| [`db/`](./db/) | Готові файли `sqlite_sqlcipher_schema.sql`, `postgres_aws_schema.sql`, `sync-event.schema.json` |
 | [`SECURITY.md`](./SECURITY.md) | Політика безпеки репозиторію та правила роботи з тестовими даними |
 | [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Правила внесення змін, комітів та code review |
 
@@ -45,7 +47,7 @@
 ## Поточний етап та план робіт
 
 - [x] **Етап 0:** Аналіз Наказу № 687, узгодження людиноцентричної концепції та базова технічна документація для GitHub
-- [ ] **Етап 1:** Детальна SQL-схема (DDL для `SQLCipher` + `PostgreSQL event_store` в AWS) і контракт JSON-подій синхронізації
+- [x] **Етап 1:** Детальна SQL-схема (DDL для `SQLCipher` + `PostgreSQL event_store` в AWS) і контракт JSON-подій синхронізації
 - [ ] **Етап 2:** Інтерактивний прототип UI (бургер-меню, «Взвод» + режим редагування структури, «О/С» з пошуком, повна Картка людини)
 - [ ] **Етап 3:** Базовий Android-проєкт (**Kotlin / Jetpack Compose / Room + SQLCipher / WorkManager**)
 - [ ] **Етап 4:** Бекенд на AWS + веб-портал звітності (read-only вітрина, звірка конфліктів, експорт)

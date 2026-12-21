@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/schemas/platoon-sync-event.v1.json",
+  "title": "Platoon Sync Event Envelope v1",
+  "description": "Контракт підписаної та E2EE-зашифрованої події для append-only синхронізації між Android (SQLCipher) і AWS (PostgreSQL).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "device_id",
+    "device_seq",
+    "actor_key",
+    "platoon_id",
+    "entity_type",
+    "entity_id",
+    "event_type",
+    "schema_version",
+    "encryption",
+    "timestamp_client",
+    "prev_hash",
+    "event_hash",
+    "signature_ed25519_b64"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "UUIDv7 — глобальний ідемпотентний ідентифікатор події."
+    },
+    "device_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Ідентифікатор зареєстрованого Android-пристрою."
+    },
+    "device_seq": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Монотонний лічильник подій на цьому пристрої."
+    },
+    "actor_key": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "HMAC-SHA256 сліпий індекс автора події (не відкритий РНОКПП)."
+    },
+    "platoon_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "UUID взводу/підрозділу."
+    },
+    "person_key": {
+      "type": ["string", "null"],
+      "pattern": "^([0-9a-f]{64}|tmp:[0-9a-f-]{36})$",
+      "description": "HMAC-SHA256 від РНОКПП/альт.ID або 'tmp:<uuid>' для неідентифікованих; null для подій структури взводу."
+    },
+    "entity_type": {
+      "type": "string",
+      "enum": [
+        "PLATOON",
+        "UNIT_GROUP",
+        "UNIT_SLOT",
+        "POSITION_CATALOG",
+        "PERSON",
+        "IDENTITY_DOC",
+        "SERVICE_EVENT",
+        "EDUCATION",
+        "FAMILY",
+        "MONTHLY_CHECK",
+        "MEDICAL_RECORD",
+        "PROFILE_NOTE",
+        "MOVEMENT",
+        "ATTENDANCE",
+        "LOSS",
+        "ATTACHMENT",
+        "MERGE",
+        "CONFLICT"
+      ]
+    },
+    "entity_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "PLATOON_RENAMED",
+        "UNIT_GROUP_CREATED",
+        "UNIT_GROUP_UPDATED",
+        "UNIT_GROUP_REORDERED",
+        "UNIT_GROUP_ARCHIVED",
+        "UNIT_SLOT_CREATED",
+        "UNIT_SLOT_UPDATED",
+        "UNIT_SLOT_REORDERED",
+        "UNIT_SLOT_ARCHIVED",
+        "SLOT_ASSIGNED",
+        "SLOT_RELEASED",
+        "POSITION_CATALOG_UPSERTED",
+        "PERSON_CREATED",
+        "PERSON_PROFILE_UPDATED",
+        "PERSON_EXCLUDED",
+        "PERSON_MERGED",
+        "IDENTITY_DOC_ADDED",
+        "SERVICE_EVENT_RECORDED",
+        "EDUCATION_ADDED",
+        "FAMILY_MEMBER_UPSERTED",
+        "MONTHLY_CHECK_RECORDED",
+        "MEDICAL_RECORD_ADDED",
+        "PROFILE_NOTE_ADDED",
+        "MOVEMENT_RECORDED",
+        "MOVEMENT_RETURNED",
+        "ATTENDANCE_RECORDED",
+        "LOSS_RECORDED",
+        "ATTACHMENT_LINKED",
+        "CONFLICT_RESOLVED"
+      ]
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "encryption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["alg", "key_id", "nonce_b64", "payload_enc_b64", "aad_hash"],
+      "properties": {
+        "alg": { "type": "string", "const": "AES-256-GCM" },
+        "key_id": { "type": "string", "minLength": 1 },
+        "nonce_b64": { "type": "string", "minLength": 16, "maxLength": 24 },
+        "payload_enc_b64": { "type": "string", "minLength": 1 },
+        "aad_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "timestamp_client": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "prev_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 попередньої події на пристрої (64 нулі для першої події GENESIS)."
+    },
+    "event_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 канонічного рядка конверта включно з payload_enc_b64 та prev_hash."
+    },
+    "signature_ed25519_b64": {
+      "type": "string",
+      "minLength": 80,
+      "maxLength": 120
+    }
+  }
+}
