@@ -135,6 +135,7 @@ CREATE TABLE IF NOT EXISTS proj_persons (
     current_group_id        UUID,
     current_pos_index       TEXT,
     current_status_code     TEXT NOT NULL DEFAULT '+',
+    current_location_code   TEXT CHECK (current_location_code IN ('ON_DUTY', 'ASSEMBLY_AREA', 'WORKSHOP')),
     on_rations              BOOLEAN NOT NULL DEFAULT TRUE,
     is_in_disposal          BOOLEAN NOT NULL DEFAULT FALSE,
     is_active               BOOLEAN NOT NULL DEFAULT TRUE,

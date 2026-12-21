@@ -138,8 +138,9 @@ CREATE TABLE IF NOT EXISTS persons (
     seniority_cal_days  INTEGER,                       -- Календарна вислуга (дні)
     seniority_pref_days INTEGER,                       -- Пільгова вислуга (дні)
 
-    -- Поточний стан присутності та забезпечення (Блоки Д, Ж)
+    -- Поточний стан присутності, місце перебування та забезпечення (Блоки Д, Ж)
     current_status_code TEXT NOT NULL DEFAULT '+' REFERENCES ref_status_codes(status_code),
+    current_location_code TEXT CHECK (current_location_code IN ('ON_DUTY', 'ASSEMBLY_AREA', 'WORKSHOP')),
     on_rations          INTEGER NOT NULL DEFAULT 1 CHECK (on_rations IN (0, 1)),
     blood_type          TEXT CHECK (blood_type IN ('O', 'A', 'B', 'AB')),
     rh_factor           TEXT CHECK (rh_factor IN ('+', '-')),
@@ -427,6 +428,25 @@ CREATE TABLE IF NOT EXISTS person_attachments (
     created_at          TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_attachments_person ON person_attachments(person_key);
+
+-- Додатковий блок: Контроль відпусток по роках (30 д./2 част. щорічна, 15 д. за сімейними, +0..4 доби на дорогу)
+CREATE TABLE IF NOT EXISTS person_leaves (
+    leave_id            TEXT PRIMARY KEY,              -- UUID
+    person_key          TEXT NOT NULL REFERENCES persons(person_key),
+    leave_year          INTEGER NOT NULL,
+    leave_type          TEXT NOT NULL CHECK (leave_type IN ('ANNUAL', 'FAMILY')),
+    status              TEXT NOT NULL CHECK (status IN ('PLANNED', 'ACTIVE', 'COMPLETED', 'CANCELLED')),
+    start_date          TEXT NOT NULL,                 -- YYYY-MM-DD
+    leave_days          INTEGER NOT NULL CHECK (leave_days > 0),
+    travel_days         INTEGER NOT NULL DEFAULT 0 CHECK (travel_days BETWEEN 0 AND 4),
+    destination_enc     TEXT,
+    basis_doc_ref       TEXT,
+    notes_enc           TEXT,
+    created_at          TEXT NOT NULL,
+    updated_at          TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_leaves_person_year ON person_leaves(person_key, leave_year);
+CREATE INDEX IF NOT EXISTS idx_leaves_year_start ON person_leaves(leave_year, start_date);
 
 -- Журнал злиття неідентифікованих осіб (TEMP_UNIDENTIFIED -> постійний person_key)
 CREATE TABLE IF NOT EXISTS person_merges (

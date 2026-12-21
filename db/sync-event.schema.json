@@ -70,6 +70,7 @@
         "MOVEMENT",
         "ATTENDANCE",
         "LOSS",
+        "LEAVE",
         "ATTACHMENT",
         "MERGE",
         "CONFLICT"
@@ -109,6 +110,9 @@
         "MOVEMENT_RECORDED",
         "MOVEMENT_RETURNED",
         "ATTENDANCE_RECORDED",
+        "LOCATION_UPDATED",
+        "LEAVE_PLANNED",
+        "LEAVE_STATUS_CHANGED",
         "LOSS_RECORDED",
         "ATTACHMENT_LINKED",
         "CONFLICT_RESOLVED"

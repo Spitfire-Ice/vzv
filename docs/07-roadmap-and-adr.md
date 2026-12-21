@@ -22,10 +22,11 @@
   - сторінка **«О/С»** (алфавітний список А–Я + пошук за ПІБ, ІПН, датою народження);
   - повна **Картка людини** з усіма блоками А–И.
 
-### Етап 3 — Базовий Android-проєкт (MVP) *(наступний)*
-- `Kotlin`, `Jetpack Compose`, `Material 3`, `Hilt`, `Room + SQLCipher 4.x`.
-- `core:crypto`: Android Keystore (StrongBox/TEE), Envelope Encryption, Field-Level AES-256-GCM, сліпий індекс `person_key`, валідатор РНОКПП, Panic Wipe.
-- Повні екрани «Взвод», «О/С», «Картка людини», імпорт/експорт (`XLSX`, `CSV`, `PDF`, `.enc`).
+### Етап 3 — Базовий Android-проєкт (MVP) *(виконано — каркас у `android/`)*
+- `Kotlin`, `Jetpack Compose`, `Material 3`, `Hilt`, `Room + SQLCipher 4.x`, `WorkManager`.
+- `core/crypto`: Android Keystore (StrongBox/TEE), Envelope Encryption, Field-Level AES-256-GCM, сліпий індекс `person_key`, валідатор РНОКПП, Panic Wipe.
+- Безпека: нативний `WindowManager.LayoutParams.FLAG_SECURE`, `allowBackup="false"`, 12-хвилинний таймер фонового автоочищення (`ProcessLifecycleOwner`), діалог виходу з попередженням про несинхронізовані зміни.
+- Екрани «Взвод» (статус + «Місце перебування» + редагування структури), «О/С», «Контроль відпусток» (30/15 + 0..4 доби на дорогу), «Картка людини», «Налаштування додатку».
 
 ### Етап 4 — Синхронізація, AWS-бекенд та веб-портал
 - `WorkManager` + ручне `Залити дані в БД` + `Логін до БД` (OIDC + mTLS).
