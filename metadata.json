@@ -1,6 +1,6 @@
 {
-  "name": "",
-  "description": "",
+  "name": "Облік Особового Складу Взводу",
+  "description": "Людиноцентрична офлайн-система обліку особового складу взводу з шифруванням SQLCipher та ідентифікацією за РНОКПП на основі переліку даних Наказу МОУ № 687.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
