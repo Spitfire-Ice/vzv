@@ -15,14 +15,14 @@
 - Повний DDL для центральної **PostgreSQL (AWS)** БД: append-only `event_store`, ролі БД з забороною `UPDATE`/`DELETE`, Read Projections ([`db/postgres_aws_schema.sql`](../db/postgres_aws_schema.sql)).
 - Формальний контракт JSON-подій ([`db/sync-event.schema.json`](../db/sync-event.schema.json)) та опис у [`docs/08-sql-and-sync-contract.md`](./08-sql-and-sync-contract.md).
 
-### Етап 2 — Інтерактивний прототип UI *(наступний)*
+### Етап 2 — Інтерактивний прототип UI *(виконано)*
 - Інтерактивний макет для перевірки зручності в браузері (тільки **синтетичні тестові дані**):
   - бургер-меню з усіма 7 пунктами;
   - сторінка **«Взвод»** (блоки `Управління`, `1 відділення`, `2 відділення` + робочий режим **`Редагувати структуру`**);
   - сторінка **«О/С»** (алфавітний список А–Я + пошук за ПІБ, ІПН, датою народження);
   - повна **Картка людини** з усіма блоками А–И.
 
-### Етап 3 — Базовий Android-проєкт (MVP)
+### Етап 3 — Базовий Android-проєкт (MVP) *(наступний)*
 - `Kotlin`, `Jetpack Compose`, `Material 3`, `Hilt`, `Room + SQLCipher 4.x`.
 - `core:crypto`: Android Keystore (StrongBox/TEE), Envelope Encryption, Field-Level AES-256-GCM, сліпий індекс `person_key`, валідатор РНОКПП, Panic Wipe.
 - Повні екрани «Взвод», «О/С», «Картка людини», імпорт/експорт (`XLSX`, `CSV`, `PDF`, `.enc`).
