@@ -2,6 +2,7 @@ import {
   CalendarDays,
   CloudUpload,
   Database,
+  FileSpreadsheet,
   LogOut,
   Settings,
   Shield,
@@ -19,6 +20,7 @@ interface BurgerDrawerProps {
   dbAuth: DbAuthState;
   onNavigate: (page: MainPage) => void;
   onOpenSettings: () => void;
+  onDownloadPersonForm: () => void;
   onOpenDbLogin: () => void;
   onOpenSyncUpload: () => void;
   onOpenPanicWipe: () => void;
@@ -33,6 +35,7 @@ export function BurgerDrawer({
   dbAuth,
   onNavigate,
   onOpenSettings,
+  onDownloadPersonForm,
   onOpenDbLogin,
   onOpenSyncUpload,
   onOpenPanicWipe,
@@ -123,6 +126,20 @@ export function BurgerDrawer({
           </button>
 
           <div className="my-3 border-t border-[#DCE0DA] dark:border-[#2B332E]" />
+
+          <button
+            type="button"
+            className={itemClass()}
+            onClick={() => {
+              onClose();
+              onDownloadPersonForm();
+            }}
+          >
+            <span className="flex items-center gap-3">
+              <FileSpreadsheet className="w-4 h-4 shrink-0" />
+              <span>Скачати форму людини</span>
+            </span>
+          </button>
 
           <button
             type="button"

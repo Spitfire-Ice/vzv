@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronRight, Search, UserPlus, X } from 'lucide-react';
+import { ChevronRight, FileSpreadsheet, Search, UserPlus, X } from 'lucide-react';
 import type { Person, UnitSlot } from '../types';
 import {
   formatDateUa,
@@ -16,6 +16,7 @@ interface PersonnelViewProps {
   maskRnokpp: boolean;
   onOpenPerson: (personKey: string) => void;
   onOpenAddPerson: () => void;
+  onOpenImportExcel: () => void;
 }
 
 export function PersonnelView({
@@ -24,6 +25,7 @@ export function PersonnelView({
   maskRnokpp,
   onOpenPerson,
   onOpenAddPerson,
+  onOpenImportExcel,
 }: PersonnelViewProps) {
   const [query, setQuery] = useState('');
   const [showExcluded, setShowExcluded] = useState(false);
@@ -48,7 +50,7 @@ export function PersonnelView({
   return (
     <div className="space-y-4">
       {/* Search + filter + primary action bar */}
-      <div className="flex flex-col sm:flex-row gap-3">
+      <div className="flex flex-col lg:flex-row gap-3">
         <div className="relative flex-1">
           <Search
             className="w-4 h-4 text-[#78827B] dark:text-[#7B877F] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -74,14 +76,25 @@ export function PersonnelView({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenAddPerson}
-          className="min-h-[48px] px-4 py-2 rounded-xl bg-[#9E5A0E] dark:bg-[#D98A2B] text-white dark:text-[#111412] text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap shrink-0 hover:opacity-90 transition-opacity"
-        >
-          <UserPlus className="w-4 h-4" />
-          <span>Додати особу</span>
-        </button>
+        <div className="flex flex-col sm:flex-row gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenImportExcel}
+            className="min-h-[48px] px-4 py-2 rounded-xl border border-[#DCE0DA] dark:border-[#2B332E] bg-white dark:bg-[#1A1F1C] text-[#171C19] dark:text-[#EDF1EE] text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap shrink-0 hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-[#9E5A0E] dark:text-[#D98A2B] shrink-0" />
+            <span>Додати людину по формі Excel</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenAddPerson}
+            className="min-h-[48px] px-4 py-2 rounded-xl bg-[#9E5A0E] dark:bg-[#D98A2B] text-white dark:text-[#111412] text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap shrink-0 hover:opacity-90 transition-opacity"
+          >
+            <UserPlus className="w-4 h-4 shrink-0" />
+            <span>Додати особу</span>
+          </button>
+        </div>
       </div>
 
       {/* Subtle segmented active/excluded switch + result count */}

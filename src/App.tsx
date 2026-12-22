@@ -8,7 +8,9 @@ import { PersonnelView } from './components/PersonnelView';
 import { LeavesView } from './components/LeavesView';
 import { PersonCardModal, type CardTab } from './components/PersonCardModal';
 import { AddPersonModal } from './components/AddPersonModal';
+import { ImportPersonExcelModal } from './components/ImportPersonExcelModal';
 import { AssignSlotModal } from './components/AssignSlotModal';
+import { downloadPersonFormExcel } from './utils/personExcelForm';
 import {
   DbLoginModal,
   ExitConfirmModal,
@@ -127,6 +129,7 @@ export default function App() {
   const [selectedPersonInitialTab, setSelectedPersonInitialTab] = useState<CardTab>('overview');
   const [assigningSlot, setAssigningSlot] = useState<UnitSlot | null>(null);
   const [isAddPersonOpen, setIsAddPersonOpen] = useState(false);
+  const [isImportExcelOpen, setIsImportExcelOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isDbLoginOpen, setIsDbLoginOpen] = useState(false);
   const [isSyncOpen, setIsSyncOpen] = useState(false);
@@ -159,6 +162,7 @@ export default function App() {
       setSelectedPersonKey(null);
       setAssigningSlot(null);
       setIsAddPersonOpen(false);
+      setIsImportExcelOpen(false);
       setIsSettingsOpen(false);
       setIsDbLoginOpen(false);
       setIsSyncOpen(false);
@@ -342,6 +346,7 @@ export default function App() {
       else if (isDbLoginOpen) setIsDbLoginOpen(false);
       else if (isSettingsOpen) setIsSettingsOpen(false);
       else if (assigningSlot) setAssigningSlot(null);
+      else if (isImportExcelOpen) setIsImportExcelOpen(false);
       else if (isAddPersonOpen) setIsAddPersonOpen(false);
       else if (selectedPersonKey) setSelectedPersonKey(null);
       else if (isDrawerOpen) setIsDrawerOpen(false);
@@ -355,6 +360,7 @@ export default function App() {
     isDbLoginOpen,
     isSettingsOpen,
     assigningSlot,
+    isImportExcelOpen,
     isAddPersonOpen,
     selectedPersonKey,
     isDrawerOpen,
@@ -749,6 +755,7 @@ export default function App() {
             maskRnokpp={state.settings.maskRnokppByDefault}
             onOpenPerson={(personKey) => openPerson(personKey, 'overview')}
             onOpenAddPerson={() => setIsAddPersonOpen(true)}
+            onOpenImportExcel={() => setIsImportExcelOpen(true)}
           />
         ) : (
           <LeavesView
@@ -772,6 +779,10 @@ export default function App() {
         onNavigate={(page) => {
           setIsEditMode(false);
           setActivePage(page);
+        }}
+        onDownloadPersonForm={() => {
+          downloadPersonFormExcel();
+          showToast('Форму людини завантажено (.xlsx)');
         }}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onOpenDbLogin={() => setIsDbLoginOpen(true)}
@@ -867,6 +878,34 @@ export default function App() {
           }}
           onOpenExisting={(key) => {
             setIsAddPersonOpen(false);
+            openPerson(key, 'overview');
+          }}
+        />
+      )}
+
+      {/* Import Person from Excel Form Modal */}
+      {isImportExcelOpen && (
+        <ImportPersonExcelModal
+          existingPersons={state.persons}
+          onClose={() => setIsImportExcelOpen(false)}
+          onImport={(newPerson: Person) => {
+            setState((prev) => ({
+              ...prev,
+              persons: [...prev.persons, newPerson],
+              outbox: pushEvent(
+                prev,
+                'PERSON_CREATED',
+                'PERSON',
+                `Імпорт з Excel форми: ${newPerson.lastName} ${newPerson.firstName}`,
+                newPerson.personKey,
+              ),
+            }));
+            setIsImportExcelOpen(false);
+            openPerson(newPerson.personKey, 'overview');
+            showToast('Людину додано по формі Excel');
+          }}
+          onOpenExisting={(key) => {
+            setIsImportExcelOpen(false);
             openPerson(key, 'overview');
           }}
         />
