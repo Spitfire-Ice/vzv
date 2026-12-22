@@ -297,6 +297,74 @@ class PlatoonViewModel @Inject constructor(
         }
     }
 
+    fun updatePersonProfile(
+        personKey: String,
+        lastName: String,
+        firstName: String,
+        patronymic: String?,
+        callsign: String?,
+        birthDate: String?,
+        rankTitle: String?,
+        bloodType: String?,
+        rhFactor: String?,
+        dogTagIssued: Boolean,
+        onRations: Boolean,
+    ) {
+        val cleanLast = lastName.trim().uppercase()
+        val cleanFirst = firstName.trim()
+        if (cleanLast.isEmpty() || cleanFirst.isEmpty()) {
+            localNav.value = localNav.value.copy(statusBanner = "Прізвище та ім’я обов’язкові")
+            return
+        }
+        val cleanPatr = patronymic?.trim()?.ifEmpty { null }
+        val cleanCallsign = callsign?.trim()?.ifEmpty { null }
+        val cleanBirth = birthDate?.trim()?.ifEmpty { null }
+        val cleanRank = rankTitle?.trim()?.ifEmpty { null }
+        val cleanBlood = bloodType?.trim()?.ifEmpty { null }
+        val cleanRh = rhFactor?.trim()?.ifEmpty { null }
+
+        fun jsonEscape(value: String): String =
+            value.replace("\\", "\\\\").replace("\"", "\\\"")
+
+        securitySessionManager.registerUserActivity()
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                val now = Instant.now().toString()
+                dao.updatePersonProfile(
+                    personKey = personKey,
+                    lastName = cleanLast,
+                    firstName = cleanFirst,
+                    patronymic = cleanPatr,
+                    callsign = cleanCallsign,
+                    birthDate = cleanBirth,
+                    rankTitle = cleanRank,
+                    bloodType = cleanBlood,
+                    rhFactor = cleanRh,
+                    dogTagIssued = dogTagIssued,
+                    onRations = onRations,
+                    updatedAt = now,
+                )
+                val payload = buildString {
+                    append("""{"lastName":"${jsonEscape(cleanLast)}","firstName":"${jsonEscape(cleanFirst)}"""")
+                    cleanCallsign?.let { append(""","callsign":"${jsonEscape(it)}"""") }
+                    cleanRank?.let { append(""","rankTitle":"${jsonEscape(it)}"""") }
+                    append(""","dogTagIssued":$dogTagIssued,"onRations":$onRations}""")
+                }
+                recordEvent(
+                    personKey = personKey,
+                    entityType = "PERSON",
+                    entityId = personKey,
+                    eventType = "PERSON_PROFILE_UPDATED",
+                    payloadPlain = payload,
+                    now = now,
+                )
+            }
+            localNav.value = localNav.value.copy(
+                statusBanner = "Дані оновлено: $cleanLast $cleanFirst",
+            )
+        }
+    }
+
     fun addLeave(
         personKey: String,
         leaveType: LeaveType,

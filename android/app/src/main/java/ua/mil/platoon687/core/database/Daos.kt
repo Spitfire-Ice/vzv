@@ -71,6 +71,39 @@ interface PlatoonDao {
         updatedAt: String,
     )
 
+    @Query(
+        """
+        UPDATE persons
+        SET last_name = :lastName,
+            first_name = :firstName,
+            patronymic = :patronymic,
+            callsign = :callsign,
+            birth_date = :birthDate,
+            current_rank_title = :rankTitle,
+            blood_type = :bloodType,
+            rh_factor = :rhFactor,
+            dog_tag_issued = :dogTagIssued,
+            on_rations = :onRations,
+            updated_at = :updatedAt,
+            row_version = row_version + 1
+        WHERE person_key = :personKey
+        """,
+    )
+    suspend fun updatePersonProfile(
+        personKey: String,
+        lastName: String,
+        firstName: String,
+        patronymic: String?,
+        callsign: String?,
+        birthDate: String?,
+        rankTitle: String?,
+        bloodType: String?,
+        rhFactor: String?,
+        dogTagIssued: Boolean,
+        onRations: Boolean,
+        updatedAt: String,
+    )
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertMeta(meta: PlatoonMetaEntity)
 

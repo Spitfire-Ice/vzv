@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Eye, EyeOff, Plus, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Eye, EyeOff, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { EditPersonForm } from './EditPersonForm';
 import type {
   FamilyMember,
   LeaveRecord,
@@ -106,6 +107,7 @@ export function PersonCardModal({
 }: PersonCardModalProps) {
   const [tab, setTab] = useState<CardTab>(initialTab);
   const [masked, setMasked] = useState(maskRnokppDefault);
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
 
   const currentYear = useMemo(() => getDefaultLeaveYear(allPersons), [allPersons]);
   const [leaveYear, setLeaveYear] = useState<number>(currentYear);
@@ -121,6 +123,7 @@ export function PersonCardModal({
 
   useEffect(() => {
     setTab(initialTab);
+    setIsEditingProfile(false);
   }, [person.personKey, initialTab]);
 
   const availableLeaveYears = useMemo(
@@ -185,6 +188,26 @@ export function PersonCardModal({
   const [movReturn, setMovReturn] = useState('');
 
   const statusMeta = getStatusMeta(person.currentStatus);
+
+  const handleSaveProfile = (patch: Partial<Person>, changedFields: string[]) => {
+    if (changedFields.length === 0) {
+      setIsEditingProfile(false);
+      return;
+    }
+    const nextName = formatFullName({
+      lastName: patch.lastName ?? person.lastName,
+      firstName: patch.firstName ?? person.firstName,
+      patronymic: patch.patronymic ?? person.patronymic,
+    });
+    const suffix = changedFields.length > 4 ? '…' : '';
+    onUpdatePerson(
+      person.personKey,
+      (p) => ({ ...p, ...patch }),
+      `Оновлено дані ${nextName}: ${changedFields.slice(0, 4).join(', ')}${suffix}`,
+      'PERSON_PROFILE_UPDATED',
+    );
+    setIsEditingProfile(false);
+  };
 
   const handleStatusChange = (code: StatusCode) => {
     const meta = getStatusMeta(code);
@@ -378,40 +401,63 @@ export function PersonCardModal({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Закрити картку людини"
-              className="min-h-[44px] min-w-[44px] -mr-2 -mt-1 flex items-center justify-center rounded-xl text-[#525C56] dark:text-[#A3AFA7] hover:bg-black/5 dark:hover:bg-white/5 shrink-0"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            <div className="flex items-center gap-1 shrink-0 -mr-2 -mt-1">
+              {!isEditingProfile && (
+                <button
+                  type="button"
+                  onClick={() => setIsEditingProfile(true)}
+                  aria-label="Редагувати дані людини"
+                  className="min-h-[40px] px-3 flex items-center gap-1.5 rounded-xl border border-[#DCE0DA] dark:border-[#2B332E] bg-white dark:bg-[#222824] text-xs font-semibold text-[#171C19] dark:text-[#EDF1EE] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Редагувати</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Закрити картку людини"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#525C56] dark:text-[#A3AFA7] hover:bg-black/5 dark:hover:bg-white/5"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
           </div>
 
           {/* Horizontally scrollable single-line underline tabs */}
-          <div className="mt-3 -mx-5 px-5 -mb-3 overflow-x-auto flex gap-1 border-b border-transparent" role="tablist" aria-label="Розділи картки людини">
-            {TAB_LABELS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === item.id}
-                onClick={() => setTab(item.id)}
-                className={`min-h-[42px] px-3 border-b-2 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-                  tab === item.id
-                    ? 'border-[#9E5A0E] dark:border-[#D98A2B] text-[#8A4F0B] dark:text-[#F0AE5B]'
-                    : 'border-transparent text-[#525C56] dark:text-[#A3AFA7] hover:text-[#171C19] dark:hover:text-[#EDF1EE]'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
+          {!isEditingProfile && (
+            <div className="mt-3 -mx-5 px-5 -mb-3 overflow-x-auto flex gap-1 border-b border-transparent" role="tablist" aria-label="Розділи картки людини">
+              {TAB_LABELS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === item.id}
+                  onClick={() => setTab(item.id)}
+                  className={`min-h-[42px] px-3 border-b-2 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                    tab === item.id
+                      ? 'border-[#9E5A0E] dark:border-[#D98A2B] text-[#8A4F0B] dark:text-[#F0AE5B]'
+                      : 'border-transparent text-[#525C56] dark:text-[#A3AFA7] hover:text-[#171C19] dark:hover:text-[#EDF1EE]'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Tab Body */}
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
-          {tab === 'overview' && (
+          {isEditingProfile ? (
+            <EditPersonForm
+              person={person}
+              onCancel={() => setIsEditingProfile(false)}
+              onSave={handleSaveProfile}
+            />
+          ) : (
+            <>
+              {tab === 'overview' && (
             <>
               <section className="rounded-2xl bg-white dark:bg-[#1A1F1C] border border-[#DCE0DA] dark:border-[#2B332E] p-4 space-y-3">
                 <div className="text-xs font-semibold text-[#525C56] dark:text-[#A3AFA7]">
@@ -1314,6 +1360,8 @@ export function PersonCardModal({
                 </div>
               )}
             </section>
+          )}
+            </>
           )}
         </div>
       </div>

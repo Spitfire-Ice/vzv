@@ -312,6 +312,21 @@ fun PlatoonAppRoot(viewModel: PlatoonViewModel = hiltViewModel()) {
             onAddLeave = { type, start, days, travel ->
                 viewModel.addLeave(person.personKey, type, start, days, travel)
             },
+            onUpdateProfile = { lastName, firstName, patronymic, callsign, birthDate, rankTitle, bloodType, rhFactor, dogTagIssued, onRations ->
+                viewModel.updatePersonProfile(
+                    personKey = person.personKey,
+                    lastName = lastName,
+                    firstName = firstName,
+                    patronymic = patronymic,
+                    callsign = callsign,
+                    birthDate = birthDate,
+                    rankTitle = rankTitle,
+                    bloodType = bloodType,
+                    rhFactor = rhFactor,
+                    dogTagIssued = dogTagIssued,
+                    onRations = onRations,
+                )
+            },
         )
     }
 
@@ -682,27 +697,63 @@ private fun PersonCardDialog(
     onStatusChange: (StatusCode) -> Unit,
     onLocationChange: (LocationCode?) -> Unit,
     onAddLeave: (LeaveType, LocalDate, Int, Int) -> Unit,
+    onUpdateProfile: (
+        lastName: String,
+        firstName: String,
+        patronymic: String?,
+        callsign: String?,
+        birthDate: String?,
+        rankTitle: String?,
+        bloodType: String?,
+        rhFactor: String?,
+        dogTagIssued: Boolean,
+        onRations: Boolean,
+    ) -> Unit,
 ) {
     val currentStatus = StatusCode.fromCode(person.currentStatusCode)
     val currentLocation = LocationCode.fromNameOrNull(person.currentLocationCode)
     var leaveDays by remember { mutableIntStateOf(15) }
     var travelDays by remember { mutableIntStateOf(2) }
     var selectedType by remember { mutableStateOf(LeaveType.ANNUAL) }
+    var isEditing by remember(person.personKey) { mutableStateOf(false) }
+
+    var editLastName by remember(person.personKey, person.rowVersion) { mutableStateOf(person.lastName) }
+    var editFirstName by remember(person.personKey, person.rowVersion) { mutableStateOf(person.firstName) }
+    var editPatronymic by remember(person.personKey, person.rowVersion) { mutableStateOf(person.patronymic.orEmpty()) }
+    var editCallsign by remember(person.personKey, person.rowVersion) { mutableStateOf(person.callsign.orEmpty()) }
+    var editBirthDate by remember(person.personKey, person.rowVersion) { mutableStateOf(person.birthDate.orEmpty()) }
+    var editRankTitle by remember(person.personKey, person.rowVersion) { mutableStateOf(person.currentRankTitle.orEmpty()) }
+    var editBloodType by remember(person.personKey, person.rowVersion) { mutableStateOf(person.bloodType.orEmpty()) }
+    var editRhFactor by remember(person.personKey, person.rowVersion) { mutableStateOf(person.rhFactor.orEmpty()) }
+    var editDogTagIssued by remember(person.personKey, person.rowVersion) { mutableStateOf(person.dogTagIssued) }
+    var editOnRations by remember(person.personKey, person.rowVersion) { mutableStateOf(person.onRations) }
+    var editError by remember(person.personKey) { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Column {
-                Text(person.fullName, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    text = listOfNotNull(
-                        person.currentRankTitle,
-                        person.callsign?.let { "«$it»" },
-                        person.birthDate,
-                    ).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TacticalTextSecondary,
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(person.fullName, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = listOfNotNull(
+                            person.currentRankTitle,
+                            person.callsign?.let { "«$it»" },
+                            person.birthDate,
+                        ).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TacticalTextSecondary,
+                    )
+                }
+                if (!isEditing) {
+                    IconButton(onClick = { isEditing = true }) {
+                        Icon(Icons.Default.Edit, contentDescription = "Редагувати дані людини", tint = TacticalAmber)
+                    }
+                }
             }
         },
         text = {
@@ -710,6 +761,90 @@ private fun PersonCardDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                if (isEditing) {
+                    Text(
+                        text = "РНОКПП / ID незмінний (захист історії подій).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TacticalTextSecondary,
+                    )
+                    editError?.let { err ->
+                        Text(err, style = MaterialTheme.typography.bodySmall, color = TacticalRed)
+                    }
+                    OutlinedTextField(
+                        value = editLastName,
+                        onValueChange = { editLastName = it },
+                        label = { Text("Прізвище *") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = editFirstName,
+                        onValueChange = { editFirstName = it },
+                        label = { Text("Ім’я *") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = editPatronymic,
+                        onValueChange = { editPatronymic = it },
+                        label = { Text("По батькові") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = editCallsign,
+                        onValueChange = { editCallsign = it },
+                        label = { Text("Позивний") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = editBirthDate,
+                        onValueChange = { editBirthDate = it },
+                        label = { Text("Дата народження (РРРР-ММ-ДД)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = editRankTitle,
+                        onValueChange = { editRankTitle = it },
+                        label = { Text("Військове звання") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = editBloodType,
+                            onValueChange = { editBloodType = it },
+                            label = { Text("Група крові") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = editRhFactor,
+                            onValueChange = { editRhFactor = it },
+                            label = { Text("Резус") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Жетон видано", style = MaterialTheme.typography.bodyMedium)
+                        Switch(checked = editDogTagIssued, onCheckedChange = { editDogTagIssued = it })
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("На продзабезпеченні", style = MaterialTheme.typography.bodyMedium)
+                        Switch(checked = editOnRations, onCheckedChange = { editOnRations = it })
+                    }
+                } else {
                 Text("Поточний статус", style = MaterialTheme.typography.labelLarge, color = TacticalAmber)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     StatusCode.entries.forEach { st ->
@@ -782,10 +917,50 @@ private fun PersonCardDialog(
                 ) {
                     Text("Запланувати відпустку")
                 }
+                }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Закрити") }
+            if (isEditing) {
+                Button(
+                    onClick = {
+                        if (editLastName.isBlank() || editFirstName.isBlank()) {
+                            editError = "Прізвище та ім’я обов’язкові"
+                        } else {
+                            editError = null
+                            onUpdateProfile(
+                                editLastName,
+                                editFirstName,
+                                editPatronymic.ifBlank { null },
+                                editCallsign.ifBlank { null },
+                                editBirthDate.ifBlank { null },
+                                editRankTitle.ifBlank { null },
+                                editBloodType.ifBlank { null },
+                                editRhFactor.ifBlank { null },
+                                editDogTagIssued,
+                                editOnRations,
+                            )
+                            isEditing = false
+                        }
+                    },
+                ) {
+                    Text("Зберегти")
+                }
+            } else {
+                TextButton(onClick = onDismiss) { Text("Закрити") }
+            }
+        },
+        dismissButton = if (isEditing) {
+            {
+                TextButton(onClick = {
+                    editError = null
+                    isEditing = false
+                }) {
+                    Text("Скасувати")
+                }
+            }
+        } else {
+            null
         },
     )
 }
