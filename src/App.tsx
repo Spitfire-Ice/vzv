@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Clock, Menu, RotateCcw, ShieldAlert } from 'lucide-react';
-import type { AppSettings, AppState, LeaveRecord, LeaveStatus, MainPage, Person, UnitSlot } from './types';
+import type { AppSettings, AppState, ConflictItem, LeaveRecord, LeaveStatus, MainPage, Person, UnitSlot } from './types';
 import { createSeedState } from './data/seed';
 import { BurgerDrawer } from './components/BurgerDrawer';
 import { PlatoonView } from './components/PlatoonView';
 import { PersonnelView } from './components/PersonnelView';
 import { LeavesView } from './components/LeavesView';
+import { ReportingPortalView } from './components/ReportingPortalView';
 import { PersonCardModal, type CardTab } from './components/PersonCardModal';
 import { AddPersonModal } from './components/AddPersonModal';
 import { ImportPersonExcelModal } from './components/ImportPersonExcelModal';
@@ -77,6 +78,7 @@ function createEmptyWipedState(prevSettings?: Partial<AppSettings>): AppState {
     slots: [],
     persons: [],
     outbox: [],
+    conflicts: [],
     dbAuth: {
       isLoggedIn: false,
       userName: '',
@@ -103,6 +105,7 @@ function loadInitialState(): AppState {
             ...p,
             leaves: Array.isArray(p.leaves) ? p.leaves : [],
           })),
+          conflicts: Array.isArray(parsed.conflicts) ? parsed.conflicts : createInitialConflicts(parsed.persons),
           settings: {
             theme: parsed.settings?.theme === 'light' ? 'light' : 'dark',
             autoLockMinutes: parsed.settings?.autoLockMinutes ?? 5,
@@ -117,7 +120,28 @@ function loadInitialState(): AppState {
   } catch {
     // Ignore storage read failures and fall back to synthetic seed.
   }
-  return createSeedState();
+  const seeded = createSeedState();
+  return { ...seeded, conflicts: createInitialConflicts(seeded.persons) };
+}
+
+function createInitialConflicts(persons: Person[]): ConflictItem[] {
+  const sample = persons[3] ?? persons[0];
+  if (!sample) return [];
+  return [
+    {
+      conflictId: 'cnf-demo-001',
+      entityLabel: `${sample.lastName} ${sample.firstName}`,
+      fieldLabel: 'Місце перебування (демо-конфлікт)',
+      personKey: sample.personKey,
+      valueA: 'Район зосередження',
+      sourceA: 'Пристрій 1 (ком. взводу · 09:12)',
+      valueB: 'Майстерня',
+      sourceB: 'Пристрій 2 (гол. сержант · 09:14)',
+      reason: 'CONCURRENT_ENTITY_UPDATE',
+      status: 'OPEN',
+      createdAt: '2026-12-22T09:15:00Z',
+    },
+  ];
 }
 
 export default function App() {
@@ -528,7 +552,8 @@ export default function App() {
           <button
             type="button"
             onClick={() => {
-              const fresh = createSeedState();
+              const base = createSeedState();
+              const fresh = { ...base, conflicts: createInitialConflicts(base.persons) };
               const now = Date.now();
               timestampsRef.current = { backgroundedAt: null, lastActiveAt: now };
               saveSecurityTimestamps(timestampsRef.current);
@@ -563,7 +588,9 @@ export default function App() {
               ? state.platoon.title
               : activePage === 'personnel'
                 ? 'О/С'
-                : 'Контроль відпусток'}
+                : activePage === 'leaves'
+                  ? 'Контроль відпусток'
+                  : 'Портал звітності'}
           </h1>
 
           <div className="flex items-center gap-3 shrink-0">
@@ -757,7 +784,7 @@ export default function App() {
             onOpenAddPerson={() => setIsAddPersonOpen(true)}
             onOpenImportExcel={() => setIsImportExcelOpen(true)}
           />
-        ) : (
+        ) : activePage === 'leaves' ? (
           <LeavesView
             persons={state.persons}
             slots={state.slots}
@@ -765,6 +792,38 @@ export default function App() {
             onAddLeave={handleAddLeave}
             onUpdateLeaveStatus={handleUpdateLeaveStatus}
             onDeleteLeave={handleDeleteLeave}
+          />
+        ) : (
+          <ReportingPortalView
+            platoon={state.platoon}
+            persons={state.persons}
+            slots={state.slots}
+            outbox={state.outbox}
+            conflicts={state.conflicts ?? []}
+            onResolveConflict={(conflictId, comment, chosenValue) => {
+              const now = new Date().toISOString();
+              setState((prev) => {
+                const target = (prev.conflicts ?? []).find((c) => c.conflictId === conflictId);
+                return {
+                  ...prev,
+                  conflicts: (prev.conflicts ?? []).map((c) =>
+                    c.conflictId === conflictId
+                      ? { ...c, status: 'RESOLVED', resolvedAt: now, resolutionComment: comment }
+                      : c,
+                  ),
+                  outbox: pushEvent(
+                    prev,
+                    'CONFLICT_RESOLVED',
+                    'CONFLICT',
+                    `Рішення штабу (${target?.entityLabel ?? ''}): ${chosenValue}`,
+                    target?.personKey ?? null,
+                  ),
+                };
+              });
+              showToast('Конфлікт вирішено (подію записано в журнал)');
+            }}
+            onExportSuccess={(msg) => showToast(msg)}
+            onOpenPerson={(personKey) => openPerson(personKey, 'overview')}
           />
         )}
       </main>
@@ -978,7 +1037,8 @@ export default function App() {
             setState((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }))
           }
           onRestoreDemo={() => {
-            const fresh = createSeedState();
+            const base = createSeedState();
+            const fresh = { ...base, conflicts: createInitialConflicts(base.persons) };
             const now = Date.now();
             timestampsRef.current = { backgroundedAt: null, lastActiveAt: now };
             saveSecurityTimestamps(timestampsRef.current);

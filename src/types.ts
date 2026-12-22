@@ -330,14 +330,31 @@ export interface AppSettings {
   showStatusDotOnPlatoon: boolean;
 }
 
+export interface ConflictItem {
+  conflictId: string;
+  entityLabel: string;
+  fieldLabel: string;
+  personKey: string | null;
+  valueA: string;
+  sourceA: string;
+  valueB: string;
+  sourceB: string;
+  reason: 'CONCURRENT_ENTITY_UPDATE' | 'STAFF_APPROVAL_REQUIRED';
+  status: 'OPEN' | 'RESOLVED';
+  createdAt: string;
+  resolvedAt?: string;
+  resolutionComment?: string;
+}
+
 export interface AppState {
   platoon: PlatoonMeta;
   groups: UnitGroup[];
   slots: UnitSlot[];
   persons: Person[];
   outbox: OutboxEvent[];
+  conflicts?: ConflictItem[];
   dbAuth: DbAuthState;
   settings: AppSettings;
 }
 
-export type MainPage = 'platoon' | 'personnel' | 'leaves';
+export type MainPage = 'platoon' | 'personnel' | 'leaves' | 'portal';

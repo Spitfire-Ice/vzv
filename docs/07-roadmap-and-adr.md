@@ -28,10 +28,10 @@
 - Безпека: нативний `WindowManager.LayoutParams.FLAG_SECURE`, `allowBackup="false"`, 12-хвилинний таймер фонового автоочищення (`ProcessLifecycleOwner`), діалог виходу з попередженням про несинхронізовані зміни.
 - Екрани «Взвод» (статус + «Місце перебування» + редагування структури), «О/С», «Контроль відпусток» (30/15 + 0..4 доби на дорогу), «Картка людини», «Налаштування додатку».
 
-### Етап 4 — Синхронізація, AWS-бекенд та веб-портал
-- `WorkManager` + ручне `Залити дані в БД` + `Логін до БД` (OIDC + mTLS).
-- Бекенд на AWS (`ECS Fargate`, `RDS PostgreSQL Multi-AZ`, `KMS`, `S3 Object Lock`).
-- Веб-портал (React/TS): перегляд зведених даних, черга звірки конфліктів, експорт звітності.
+### Етап 4 — Синхронізація, AWS-бекенд та веб-портал *(виконано)*
+- `WorkManager` + `SyncApiClient` (`android/app/src/main/java/ua/mil/platoon687/core/sync/`): пакетна TLS-відправка подій на `POST /v1/sync/events`.
+- Бекенд-сервіс `backend/` (Node.js/TypeScript + Dockerfile) із перевіркою `Ed25519`, `SHA-256` hash-chain, конфліктів та AWS deployment blueprint у `infra/aws/ecs-sync-blueprint.md`.
+- Веб-портал звітності у прототипі (**«Портал звітності»**): read-only зведення особового складу, черга звірки конфліктів, append-only журнал подій та експорт CSV (Наказ № 687) / Excel форми.
 
 ---
 

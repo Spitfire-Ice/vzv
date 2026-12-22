@@ -53,6 +53,9 @@ interface PlatoonDao {
     @Query("SELECT COUNT(*) FROM persons")
     suspend fun countPersons(): Int
 
+    @Query("SELECT * FROM event_log WHERE event_id IN (:eventIds) ORDER BY seq_no ASC")
+    suspend fun getEventLogsByIds(eventIds: List<String>): List<EventLogEntity>
+
     @Query("UPDATE persons SET current_status_code = :statusCode, on_rations = :onRations, updated_at = :updatedAt, row_version = row_version + 1 WHERE person_key = :personKey")
     suspend fun updatePersonStatus(
         personKey: String,

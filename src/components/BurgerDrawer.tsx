@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   CalendarDays,
   CloudUpload,
   Database,
@@ -122,6 +123,20 @@ export function BurgerDrawer({
             <span className="flex items-center gap-3">
               <CalendarDays className="w-4 h-4 shrink-0" />
               <span>Контроль відпусток</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className={itemClass(activePage === 'portal')}
+            onClick={() => {
+              onNavigate('portal');
+              onClose();
+            }}
+          >
+            <span className="flex items-center gap-3">
+              <BarChart3 className="w-4 h-4 shrink-0" />
+              <span>Портал звітності</span>
             </span>
           </button>
 
